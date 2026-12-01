@@ -39,6 +39,7 @@ class AuthController extends Controller
             ], 401);
         }
 
+        $user->loadMissing('branch', 'roles');
         $token = $this->jwtService->generateToken($user);
 
         return response()->json([
@@ -46,13 +47,47 @@ class AuthController extends Controller
             'message'     => 'Autenticación exitosa.',
             'token'       => $token,
             'token_type'  => 'Bearer',
-            'user'        => [
-                'id'        => $user->id,
-                'name'      => $user->name,
-                'email'     => $user->email,
-                'branch_id' => $user->branch_id,
-                'roles'     => $user->getRoleNames(),
-            ],
+            'expires_in'  => 86400,
+            'user'        => $this->formatUser($user),
         ], 200);
+    }
+
+    /**
+     * Perfil autenticado (GET /api/v1/auth/me)
+     */
+    public function me(Request $request)
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $user->loadMissing('branch', 'roles');
+
+        return response()->json([
+            'success' => true,
+            'user'    => $this->formatUser($user),
+        ], 200);
+    }
+
+    /**
+     * Cerrar Sesión (POST /api/v1/auth/logout)
+     */
+    public function logout(Request $request)
+    {
+        return response()->json([
+            'success' => true,
+            'message' => 'Sesión cerrada correctamente.',
+        ], 200);
+    }
+
+    protected function formatUser(User $user): array
+    {
+        return [
+            'id'          => $user->id,
+            'name'        => $user->name,
+            'email'       => $user->email,
+            'phone'       => $user->phone,
+            'branch_id'   => $user->branch_id,
+            'branch_name' => optional($user->branch)->name,
+            'roles'       => $user->getRoleNames()->values()->all(),
+        ];
     }
 }

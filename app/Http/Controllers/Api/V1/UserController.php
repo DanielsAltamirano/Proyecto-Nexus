@@ -13,6 +13,48 @@ use Spatie\Permission\Models\Role;
 class UserController extends Controller
 {
     /**
+     * Listar Usuarios (GET /api/v1/usuarios)
+     */
+    public function index(Request $request)
+    {
+        $query = User::with(['roles', 'branch'])->orderBy('id', 'desc');
+
+        if ($request->filled('search')) {
+            $term = trim((string) $request->input('search'));
+            $query->where(function ($q) use ($term) {
+                $q->where('name', 'like', "%{$term}%")
+                  ->orWhere('email', 'like', "%{$term}%");
+            });
+        }
+
+        $perPage = min(100, max(1, (int) $request->input('per_page', 15)));
+        $users = $query->paginate($perPage);
+
+        $items = collect($users->items())->map(function (User $user) {
+            return [
+                'id'        => $user->id,
+                'nombre'    => $user->name,
+                'email'     => $user->email,
+                'telefono'  => $user->phone,
+                'branch_id' => $user->branch_id,
+                'sucursal'  => optional($user->branch)->name,
+                'roles'     => $user->getRoleNames()->values()->all(),
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'data'    => $items,
+            'meta'    => [
+                'total_registros' => $users->total(),
+                'pagina_actual'   => $users->currentPage(),
+                'por_pagina'      => $users->perPage(),
+                'total_paginas'   => $users->lastPage(),
+            ],
+        ], 200);
+    }
+
+    /**
      * Registrar Usuario (POST /api/v1/usuarios)
      * Añade un nuevo usuario al ERP.
      * Argumento: JSON { "nombre": "Ana", "rol": "admin" }

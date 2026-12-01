@@ -61,6 +61,26 @@ class AuditOutboxService
             'recorded_at'       => now()->toIso8601String(),
         ];
 
+        $useMongo = filter_var(env('AUDIT_USE_MONGODB', false), FILTER_VALIDATE_BOOL);
+
+        if (!$useMongo) {
+            $outbox = AuditOutbox::firstOrNew(['idempotency_key' => $idempotencyKey]);
+            $outbox->fill([
+                'sale_id'    => $sale->id,
+                'receipt_id' => $sale->receipt_id,
+                'collection' => 'audit_logs',
+                'event_type' => $payload['event_type'],
+                'payload'    => $payload,
+                'status'     => 'recorded',
+                'attempts'   => max(1, (int) $outbox->attempts),
+                'last_error' => null,
+                'synced_at'  => now(),
+            ]);
+            $outbox->save();
+
+            return;
+        }
+
         try {
             if (!extension_loaded('mongodb') && !class_exists(\MongoDB\Client::class)) {
                 throw new \RuntimeException('Driver ext-mongodb o cliente MongoDB no disponible en este entorno.');
@@ -107,6 +127,14 @@ class AuditOutboxService
      */
     public static function retryPending(int $limit = 100): array
     {
+        if (!filter_var(env('AUDIT_USE_MONGODB', false), FILTER_VALIDATE_BOOL)) {
+            return [
+                'processed' => 0,
+                'synced'    => 0,
+                'failed'    => 0,
+            ];
+        }
+
         $pendingItems = AuditOutbox::where('status', 'pending')
             ->orderBy('id', 'asc')
             ->limit($limit)

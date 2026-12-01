@@ -10,9 +10,83 @@ use App\Models\Batch;
 use App\Models\Category;
 use App\Models\Provider;
 use App\Models\Branch;
+use Carbon\Carbon;
 
 class InventoryController extends Controller
 {
+    /**
+     * Listar Productos (GET /api/v1/inventario/productos)
+     */
+    public function index(Request $request)
+    {
+        $query = Product::with(['category', 'provider', 'batches'])
+            ->orderBy('name', 'asc');
+
+        if ($request->filled('search')) {
+            $term = trim((string) $request->input('search'));
+            $query->where(function ($q) use ($term) {
+                $q->where('name', 'like', "%{$term}%")
+                  ->orWhere('sku', 'like', "%{$term}%")
+                  ->orWhere('active_ingredient', 'like', "%{$term}%");
+            });
+        }
+
+        if ($request->filled('sku')) {
+            $query->where('sku', trim((string) $request->input('sku')));
+        }
+
+        if ($request->has('controlled') && $request->input('controlled') !== '') {
+            $isControlled = filter_var($request->input('controlled'), FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
+            if (!is_null($isControlled)) {
+                $query->where('is_controlled', $isControlled);
+            }
+        }
+
+        $perPage = min(100, max(1, (int) $request->input('per_page', 15)));
+        $products = $query->paginate($perPage);
+
+        $items = collect($products->items())->map(function (Product $product) {
+            $activeBatches = $product->batches->filter(function (Batch $batch) {
+                if ((int) $batch->stock <= 0) {
+                    return false;
+                }
+                return is_null($batch->expiration_date) || Carbon::parse($batch->expiration_date)->gt(now());
+            });
+
+            $stockTotal = (int) $activeBatches->sum('stock');
+            $precio = (float) ($product->price > 0
+                ? $product->price
+                : ($product->batches->first()?->selling_price ?? 0));
+
+            return [
+                'id_producto'           => $product->id,
+                'nombre'                => $product->name,
+                'sku'                   => $product->sku,
+                'precio'                => $precio,
+                'stock_total'           => $stockTotal,
+                'is_controlled'         => (bool) $product->is_controlled,
+                'prescription_required' => (bool) $product->prescription_required,
+                'active_ingredient'     => $product->active_ingredient,
+                'presentation'          => $product->presentation,
+                'descripcion'           => $product->description,
+                'categoria'             => optional($product->category)->name,
+                'proveedor'             => optional($product->provider)->name,
+                'lotes_activos'         => $activeBatches->count(),
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'data'    => $items,
+            'meta'    => [
+                'total_registros' => $products->total(),
+                'pagina_actual'   => $products->currentPage(),
+                'por_pagina'      => $products->perPage(),
+                'total_paginas'   => $products->lastPage(),
+            ],
+        ], 200);
+    }
+
     /**
      * Agregar Producto (POST /api/v1/inventario/productos)
      * Inserta un registro de producto al inventario.
@@ -110,16 +184,20 @@ class InventoryController extends Controller
         return response()->json([
             'success' => true,
             'data'    => [
-                'id_producto'   => $product->id,
-                'nombre'        => $product->name,
-                'sku'           => $product->sku,
-                'precio'        => $precio,
-                'stock_total'   => $stockTotal,
-                'descripcion'   => $product->description,
-                'categoria'     => optional($product->category)->name,
-                'proveedor'     => optional($product->provider)->name,
-                'lotes_activos' => $product->batches->count(),
-                'creado_el'     => $product->created_at->format('Y-m-d H:i:s'),
+                'id_producto'           => $product->id,
+                'nombre'                => $product->name,
+                'sku'                   => $product->sku,
+                'precio'                => $precio,
+                'stock_total'           => $stockTotal,
+                'is_controlled'         => (bool) $product->is_controlled,
+                'prescription_required' => (bool) $product->prescription_required,
+                'active_ingredient'     => $product->active_ingredient,
+                'presentation'          => $product->presentation,
+                'descripcion'           => $product->description,
+                'categoria'             => optional($product->category)->name,
+                'proveedor'             => optional($product->provider)->name,
+                'lotes_activos'         => $product->batches->count(),
+                'creado_el'             => $product->created_at->format('Y-m-d H:i:s'),
             ],
         ], 200);
     }

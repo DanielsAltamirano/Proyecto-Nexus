@@ -11,6 +11,51 @@ use Carbon\Carbon;
 class FinanceController extends Controller
 {
     /**
+     * Listar Gastos Operativos (GET /api/v1/finanzas/gastos)
+     */
+    public function indexExpenses(Request $request)
+    {
+        $query = OperationalExpense::with('user')
+            ->orderBy('fecha', 'desc')
+            ->orderBy('id', 'desc');
+
+        if ($request->filled('mes') && $request->filled('anio')) {
+            $mes = (int) $request->input('mes');
+            $anio = (int) $request->input('anio');
+            if ($mes >= 1 && $mes <= 12 && $anio >= 2000 && $anio <= 2100) {
+                $startDate = Carbon::createFromDate($anio, $mes, 1)->startOfMonth()->toDateString();
+                $endDate = Carbon::createFromDate($anio, $mes, 1)->endOfMonth()->toDateString();
+                $query->whereDate('fecha', '>=', $startDate)
+                      ->whereDate('fecha', '<=', $endDate);
+            }
+        }
+
+        $perPage = min(100, max(1, (int) $request->input('per_page', 15)));
+        $expenses = $query->paginate($perPage);
+
+        $items = collect($expenses->items())->map(function (OperationalExpense $expense) {
+            return [
+                'id_gasto'       => $expense->id,
+                'concepto'       => $expense->concepto,
+                'monto'          => (float) $expense->monto,
+                'fecha'          => $expense->fecha ? $expense->fecha->format('Y-m-d') : null,
+                'registrado_por' => optional($expense->user)->name,
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'data'    => $items,
+            'meta'    => [
+                'total_registros' => $expenses->total(),
+                'pagina_actual'   => $expenses->currentPage(),
+                'por_pagina'      => $expenses->perPage(),
+                'total_paginas'   => $expenses->lastPage(),
+            ],
+        ], 200);
+    }
+
+    /**
      * Registrar Gasto (POST /api/v1/finanzas/gastos)
      * Registra un gasto operativo de la empresa.
      * Argumento: JSON { "concepto": "Luz", "monto": 1200 }
@@ -74,10 +119,13 @@ class FinanceController extends Controller
         $conteoVentas = Sale::whereBetween('created_at', [$startDate, $endDate])->count();
 
         // 2. Calcular Egresos (Gastos operativos del mes)
-        $totalEgresos = (float) OperationalExpense::whereBetween('fecha', [$startDate->toDateString(), $endDate->toDateString()])
+        $totalEgresos = (float) OperationalExpense::whereDate('fecha', '>=', $startDate->toDateString())
+            ->whereDate('fecha', '<=', $endDate->toDateString())
             ->sum('monto');
 
-        $conteoGastos = OperationalExpense::whereBetween('fecha', [$startDate->toDateString(), $endDate->toDateString()])->count();
+        $conteoGastos = OperationalExpense::whereDate('fecha', '>=', $startDate->toDateString())
+            ->whereDate('fecha', '<=', $endDate->toDateString())
+            ->count();
 
         // 3. Balance neto
         $balanceNeto = $totalIngresos - $totalEgresos;
