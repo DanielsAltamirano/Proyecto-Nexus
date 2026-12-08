@@ -7,7 +7,7 @@ import {RootNavigator} from './src/navigation/RootNavigator';
 function App() {
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <AuthProvider>
         <RootNavigator />
       </AuthProvider>

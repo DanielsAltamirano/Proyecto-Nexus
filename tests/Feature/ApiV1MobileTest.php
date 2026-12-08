@@ -270,4 +270,113 @@ class ApiV1MobileTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('meta.total_registros', 2);
     }
+
+    public function test_pos_multi_item_cart_fifo_and_mixed_payment(): void
+    {
+        $this->createUserWithRole('admin', 'admin@nexus.test');
+        $token = $this->loginAndGetToken('admin@nexus.test');
+
+        $otherBranch = Branch::create(['name' => 'Sucursal Norte']);
+
+        $multiBatchProduct = Product::create([
+            'sku'           => 'MULTI-1',
+            'name'          => 'Amoxicilina 500mg',
+            'price'         => 100.00,
+            'category_id'   => $this->category->id,
+            'provider_id'   => $this->provider->id,
+            'is_controlled' => false,
+        ]);
+
+        // Dos lotes en Sucursal Centro (FIFO debe consumir primero el de 2 meses)
+        $batch1 = Batch::create([
+            'product_id'      => $multiBatchProduct->id,
+            'branch_id'       => $this->branch->id,
+            'batch_number'    => 'L-FIFO-1',
+            'stock'           => 3,
+            'cost_price'      => 50,
+            'selling_price'   => 100,
+            'expiration_date' => now()->addMonths(2)->toDateString(),
+        ]);
+
+        $batch2 = Batch::create([
+            'product_id'      => $multiBatchProduct->id,
+            'branch_id'       => $this->branch->id,
+            'batch_number'    => 'L-FIFO-2',
+            'stock'           => 4,
+            'cost_price'      => 50,
+            'selling_price'   => 100,
+            'expiration_date' => now()->addMonths(10)->toDateString(),
+        ]);
+
+        // Stock en otra sucursal que NO debe mezclarse al filtrar por $this->branch->id
+        Batch::create([
+            'product_id'      => $multiBatchProduct->id,
+            'branch_id'       => $otherBranch->id,
+            'batch_number'    => 'L-NORTE-1',
+            'stock'           => 20,
+            'cost_price'      => 50,
+            'selling_price'   => 100,
+            'expiration_date' => now()->addMonths(10)->toDateString(),
+        ]);
+
+        $controlledProduct = Product::create([
+            'sku'                   => 'CTRL-CART',
+            'name'                  => 'Diazepam 10mg',
+            'price'                 => 250.00,
+            'category_id'           => $this->category->id,
+            'provider_id'           => $this->provider->id,
+            'is_controlled'         => true,
+            'prescription_required' => true,
+        ]);
+
+        Batch::create([
+            'product_id'      => $controlledProduct->id,
+            'branch_id'       => $this->branch->id,
+            'batch_number'    => 'L-DZP-1',
+            'stock'           => 5,
+            'cost_price'      => 120,
+            'selling_price'   => 250,
+            'expiration_date' => now()->addMonths(6)->toDateString(),
+        ]);
+
+        // Verificar filtro branch_id en Inventario (3 + 4 = 7 en Centro, sin contar los 20 de Norte)
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/v1/inventario/productos?sku=MULTI-1&branch_id={$this->branch->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.0.stock_total', 7);
+
+        // Total = 5 * 100 + 1 * 250 = 750. Pago mixto: 300 tarjeta, 200 transferencia, 250 efectivo (paga con 300 -> cambio 50)
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/v1/ventas', [
+                'branch_id'      => $this->branch->id,
+                'payment_method' => 'mixto',
+                'mixed_card'     => 300,
+                'mixed_transfer' => 200,
+                'mixed_cash'     => 250,
+                'amount_paid'    => 300,
+                'change_amount'  => 50,
+                'cedula_medica'  => 'CED-776655',
+                'cart'           => [
+                    ['id' => $multiBatchProduct->id, 'quantity' => 5],
+                    ['id' => $controlledProduct->id, 'quantity' => 1],
+                ],
+            ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('data.total', 750)
+            ->assertJsonPath('data.amount_paid', 300)
+            ->assertJsonPath('data.change_amount', 50)
+            ->assertJsonPath('data.items_count', 2)
+            ->assertJsonPath('data.status', 'Surtida')
+            ->assertJsonPath('data.status_flow', ['Solicitada', 'Validación', 'Surtida'])
+            ->assertJsonPath('data.cedula_medica', 'CED-776655');
+
+        $this->assertEquals(0, $batch1->fresh()->stock);
+        $this->assertEquals(2, $batch2->fresh()->stock);
+        $this->assertDatabaseHas('batches', [
+            'product_id' => $controlledProduct->id,
+            'stock'      => 4,
+        ]);
+        $this->assertEquals(3, AuditOutbox::where('status', 'recorded')->count());
+    }
 }

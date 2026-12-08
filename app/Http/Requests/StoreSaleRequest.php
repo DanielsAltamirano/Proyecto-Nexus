@@ -21,6 +21,7 @@ class StoreSaleRequest extends FormRequest
             return [
                 'cart'                => 'required',
                 'branch_id'           => 'nullable|exists:branches,id',
+                'id_cliente'          => 'nullable|integer',
                 'payment_method'      => 'required|string',
                 'amount_paid'         => 'nullable|numeric',
                 'change_amount'       => 'nullable|numeric',

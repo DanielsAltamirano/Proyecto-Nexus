@@ -1,17 +1,88 @@
 import React from 'react';
-import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {NexusPageHeader} from '../../components/NexusChrome';
+import {
+  AccountIcon,
+  ContactlessIcon,
+  LogoutIcon,
+} from '../../components/NexusIcons';
 import {useAuth} from '../../context/AuthContext';
-import {colors} from '../../theme/colors';
+import {colors, radii} from '../../theme/colors';
+
+const nexusBanner = require('../../assets/nexusbanner.jpeg');
 
 export function AccountScreen() {
   const {user, apiBaseUrl, logout} = useAuth();
+  const primaryRole = user?.roles?.[0] ?? 'Staff';
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.container}>
+      <NexusPageHeader
+        title="Mi Perfil"
+        subtitle="Credencial digital de Nexus ERP y configuración de tu cuenta."
+        icon={<AccountIcon color={colors.accent} size={15} />}
+      />
+
+      {/* Tarjeta Nexus calcada de profile/edit.blade.php */}
+      <View style={styles.loyaltyWrapper}>
+        <Text style={styles.loyaltyHeading}>Mi Tarjeta Nexus</Text>
+
+        <View style={styles.nexusCard}>
+          <View style={styles.cardOrbTop} />
+          <View style={styles.cardOrbBottom} />
+
+          <View style={styles.cardTopRow}>
+            <Image
+              source={nexusBanner}
+              style={styles.cardLogo}
+              resizeMode="contain"
+            />
+            <ContactlessIcon color="#E9D5FF" size={24} />
+          </View>
+
+          <View style={styles.cardCenterStrip}>
+            <Text style={styles.cardStripBranch} numberOfLines={1}>
+              {user?.branch_name ?? 'Sucursal General'}
+            </Text>
+            <Text style={styles.cardStripRole} numberOfLines={1}>
+              {primaryRole.toUpperCase()}
+            </Text>
+          </View>
+
+          <View style={styles.cardBottomRow}>
+            <View style={styles.cardHolderWrap}>
+              <Text style={styles.cardMetaLabel}>TITULAR DE LA TARJETA</Text>
+              <Text style={styles.cardHolderName} numberOfLines={1}>
+                {(user?.name ?? 'USUARIO NEXUS').toUpperCase()}
+              </Text>
+            </View>
+            <View style={styles.cardIdWrap}>
+              <Text style={styles.cardMetaLabel}>ID</Text>
+              <Text style={styles.cardIdValue}>
+                #{String(user?.id ?? 0).padStart(4, '0')}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+
+      {/* Detalles de la cuenta */}
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Usuario Autenticado</Text>
-        <Text style={styles.name}>{user?.name ?? 'Sin nombre'}</Text>
-        <Text style={styles.email}>{user?.email ?? '-'}</Text>
+        <Text style={styles.sectionTitle}>Información de Cuenta</Text>
+
+        <View style={styles.row}>
+          <Text style={styles.label}>Correo</Text>
+          <Text style={styles.value}>{user?.email ?? '-'}</Text>
+        </View>
 
         <View style={styles.row}>
           <Text style={styles.label}>Sucursal</Text>
@@ -37,10 +108,11 @@ export function AccountScreen() {
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Conexión Backend</Text>
-        <Text style={styles.value}>{apiBaseUrl}</Text>
+        <Text style={styles.apiUrlText}>{apiBaseUrl}</Text>
       </View>
 
       <Pressable style={styles.logoutButton} onPress={logout}>
+        <LogoutIcon color={colors.surface} size={18} />
         <Text style={styles.logoutText}>Cerrar Sesión</Text>
       </Pressable>
     </ScrollView>
@@ -48,55 +120,168 @@ export function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: '#F3F4F6',
+  },
   container: {
+    padding: 14,
+    paddingBottom: 28,
+  },
+  loyaltyWrapper: {
+    backgroundColor: colors.surface,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#F3F4F6',
     padding: 16,
-    backgroundColor: colors.background,
-    flexGrow: 1,
+    marginBottom: 14,
+    elevation: 1,
+  },
+  loyaltyHeading: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.text,
+    marginBottom: 12,
+  },
+  nexusCard: {
+    position: 'relative',
+    overflow: 'hidden',
+    backgroundColor: '#3B0764',
+    borderRadius: 16,
+    padding: 18,
+    minHeight: 190,
+    justifyContent: 'space-between',
+    elevation: 6,
+    shadowColor: '#3B0764',
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: {width: 0, height: 6},
+  },
+  cardOrbTop: {
+    position: 'absolute',
+    right: -45,
+    top: -45,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: 'rgba(168, 85, 247, 0.25)',
+  },
+  cardOrbBottom: {
+    position: 'absolute',
+    left: -45,
+    bottom: -45,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: 'rgba(139, 92, 246, 0.22)',
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  cardLogo: {
+    height: 28,
+    width: 96,
+    borderRadius: 5,
+    backgroundColor: '#FFFFFF',
+  },
+  cardCenterStrip: {
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginVertical: 14,
+  },
+  cardStripBranch: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.text,
+    flex: 1,
+    marginRight: 8,
+  },
+  cardStripRole: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.primary,
+    backgroundColor: colors.primaryLight,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  cardBottomRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+  },
+  cardHolderWrap: {
+    flex: 1,
+    marginRight: 10,
+  },
+  cardIdWrap: {
+    alignItems: 'flex-end',
+  },
+  cardMetaLabel: {
+    fontSize: 9,
+    color: '#E9D5FF',
+    letterSpacing: 1.2,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  cardHolderName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 1,
+  },
+  cardIdValue: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#FACC15',
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 12,
+    borderRadius: radii.card,
     padding: 16,
-    marginBottom: 14,
+    marginBottom: 12,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: '#F3F4F6',
+    elevation: 1,
   },
   sectionTitle: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
     color: colors.muted,
     textTransform: 'uppercase',
-    marginBottom: 8,
-  },
-  name: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  email: {
-    fontSize: 14,
-    color: colors.muted,
-    marginBottom: 14,
+    marginBottom: 10,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: '#F3F4F6',
   },
   label: {
-    fontSize: 14,
+    fontSize: 13.5,
     color: colors.muted,
     fontWeight: '600',
   },
   value: {
-    fontSize: 14,
+    fontSize: 13.5,
     color: colors.text,
-    fontWeight: '600',
+    fontWeight: '700',
+  },
+  apiUrlText: {
+    fontSize: 13.5,
+    color: colors.primary,
+    fontWeight: '700',
   },
   rolesHeading: {
-    marginTop: 12,
+    marginTop: 10,
     marginBottom: 8,
   },
   rolesWrap: {
@@ -108,7 +293,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 8,
+    borderRadius: radii.badge,
   },
   roleText: {
     color: colors.primary,
@@ -117,14 +302,18 @@ const styles = StyleSheet.create({
   },
   logoutButton: {
     backgroundColor: colors.danger,
-    borderRadius: 10,
+    borderRadius: radii.button,
     paddingVertical: 14,
+    flexDirection: 'row',
+    justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 6,
+    gap: 8,
+    marginTop: 4,
+    elevation: 2,
   },
   logoutText: {
     color: colors.surface,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '800',
   },
 });

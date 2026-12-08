@@ -13,6 +13,7 @@ export interface ListProductsParams {
   search?: string;
   sku?: string;
   controlled?: boolean;
+  branch_id?: number;
   page?: number;
   per_page?: number;
 }

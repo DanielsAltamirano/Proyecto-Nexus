@@ -88,15 +88,37 @@ export interface Product {
   creado_el?: string;
 }
 
-export type PaymentMethod = 'efectivo' | 'tarjeta' | 'transferencia';
+export type PaymentMethod = 'efectivo' | 'tarjeta' | 'transferencia' | 'mixto';
+
+export interface CartSaleItemPayload {
+  id: number;
+  quantity: number;
+  cedula_medica?: string;
+}
 
 export interface SaleCreatePayload {
-  product_id: number;
-  quantity: number;
-  total: number;
+  cart?: CartSaleItemPayload[];
+  branch_id?: number | null;
+  product_id?: number;
+  quantity?: number;
+  total?: number;
   id_cliente?: number | null;
   payment_method: PaymentMethod;
+  amount_paid?: number;
+  change_amount?: number;
+  mixed_cash?: number;
+  mixed_card?: number;
+  mixed_transfer?: number;
   cedula_medica?: string;
+}
+
+export interface SaleSummaryItem {
+  product_id: number;
+  nombre: string;
+  sku: string;
+  quantity: number;
+  unit_price: number;
+  subtotal: number;
 }
 
 export interface SaleCreateData {
@@ -105,10 +127,14 @@ export interface SaleCreateData {
   id_cliente: number | null;
   cliente_nombre: string;
   total: number;
+  amount_paid?: number;
+  change_amount?: number;
   metodo_pago: string;
   status: string;
   status_flow: string[];
   cedula_medica: string | null;
+  items_count?: number;
+  items?: SaleSummaryItem[];
   fecha: string;
 }
 

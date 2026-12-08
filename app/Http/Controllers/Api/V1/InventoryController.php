@@ -42,12 +42,16 @@ class InventoryController extends Controller
             }
         }
 
+        $branchId = $request->filled('branch_id') ? (int) $request->input('branch_id') : null;
         $perPage = min(100, max(1, (int) $request->input('per_page', 15)));
         $products = $query->paginate($perPage);
 
-        $items = collect($products->items())->map(function (Product $product) {
-            $activeBatches = $product->batches->filter(function (Batch $batch) {
+        $items = collect($products->items())->map(function (Product $product) use ($branchId) {
+            $activeBatches = $product->batches->filter(function (Batch $batch) use ($branchId) {
                 if ((int) $batch->stock <= 0) {
+                    return false;
+                }
+                if ($branchId && (int) $batch->branch_id !== $branchId) {
                     return false;
                 }
                 return is_null($batch->expiration_date) || Carbon::parse($batch->expiration_date)->gt(now());
@@ -56,7 +60,7 @@ class InventoryController extends Controller
             $stockTotal = (int) $activeBatches->sum('stock');
             $precio = (float) ($product->price > 0
                 ? $product->price
-                : ($product->batches->first()?->selling_price ?? 0));
+                : ($activeBatches->first()?->selling_price ?? $product->batches->first()?->selling_price ?? 0));
 
             return [
                 'id_producto'           => $product->id,
