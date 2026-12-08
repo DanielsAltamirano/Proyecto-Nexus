@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\ClientController;
 use App\Http\Controllers\Api\V1\SaleController;
@@ -48,6 +49,12 @@ Route::prefix('v1')->group(function () {
         // Sesión actual
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
+
+        // Módulo de Catálogos (Categorías y Sucursales)
+        Route::middleware('role:admin|superadmin|Personal de Mostrador|compras|Doctor')->group(function () {
+            Route::get('/catalogos/categorias', [CatalogController::class, 'categories']);
+            Route::get('/catalogos/sucursales', [CatalogController::class, 'branches']);
+        });
 
         // Módulo CRM - Clientes
         Route::middleware('role:admin|superadmin|Personal de Mostrador|compras|Doctor')->group(function () {

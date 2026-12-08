@@ -188,3 +188,100 @@ export interface StaffUser {
   sucursal: string | null;
   roles: UserRole[];
 }
+
+export interface CategoryOption {
+  id: number;
+  name: string;
+  description: string | null;
+}
+
+export interface BranchOption {
+  id: number;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  is_warehouse: boolean;
+}
+
+export interface ProductCreatePayload {
+  nombre: string;
+  precio: number;
+  sku?: string;
+  category_id?: number | null;
+  provider_id?: number | null;
+  stock?: number;
+  descripcion?: string;
+}
+
+export interface ProductCreateData {
+  id: number;
+  nombre: string;
+  precio: number;
+  sku: string;
+  stock_total: number;
+  categoria: string | null;
+  proveedor: string | null;
+}
+
+export interface ProductStockUpdatePayload {
+  cantidad_agregada: number;
+}
+
+export interface ProductStockUpdateData {
+  id_producto: number;
+  nombre: string;
+  cantidad_agregada: number;
+  stock_total_nuevo: number;
+}
+
+export interface ProductDeleteData {
+  id_producto: number;
+  nombre: string;
+  eliminado_en: string;
+  tipo_borrado: string;
+}
+
+export interface ProviderCreatePayload {
+  razon_social: string;
+  rfc: string;
+  telefono?: string;
+  direccion?: string;
+}
+
+export interface ProviderCreateData {
+  id: number;
+  razon_social: string;
+  rfc: string;
+  telefono: string | null;
+  direccion: string | null;
+}
+
+export interface ExpenseCreatePayload {
+  concepto: string;
+  monto: number;
+  fecha?: string;
+}
+
+export interface ExpenseCreateData {
+  id_gasto: number;
+  concepto: string;
+  monto: number;
+  fecha: string;
+}
+
+export interface UserCreatePayload {
+  nombre: string;
+  rol?: UserRole;
+  email?: string;
+  password?: string;
+  telefono?: string;
+  branch_id?: number | null;
+}
+
+export interface UserCreateData {
+  id: number;
+  nombre: string;
+  email: string;
+  rol: UserRole;
+  branch_id: number | null;
+}
